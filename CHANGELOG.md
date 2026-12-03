@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/sayurin/pyhems/compare/v0.9.2...v0.10.0) (2026-12-03)
+
+
+### Features
+
+* **definitions:** add electric cover device classes ([#119](https://github.com/sayurin/pyhems/issues/119)) ([49d55fb](https://github.com/sayurin/pyhems/commit/49d55fbf18af79f82a6bc1341c44c11b4c4f468a))
+
 ## [0.9.2](https://github.com/sayurin/pyhems/compare/v0.9.1...v0.9.2) (2026-11-20)
 
 
