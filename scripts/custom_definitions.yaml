@@ -306,6 +306,266 @@ devices:
         description_ja: 操作元を示す。
         role: setting
 
+  # Cover-related classes absent from MRA. Shared properties follow ECHONET
+  # APPENDIX Release R rev.4, sections 3.3.2, 3.3.4, 3.3.5 and 3.3.6.
+  0x0261:
+    short_name: electricShutter
+    name_en: Electric shutter
+    name_ja: 電動シャッター
+    properties:
+      - &cover_fault
+        epc: 0x89
+        format: uint16
+        get: optional
+        name_en: Fault code
+        name_ja: 異常内容コード
+        description_en: Two-byte fault code. For resettable faults the low byte is 0x02; the high byte is 0x04 for an obstruction, 0x05 for power recovery, 0x06 for timeout, 0x07 for low battery, or 0x45-0xFF for user-defined faults.
+        description_ja: 2バイトの異常コード。復帰可能な異常の下位バイトは0x02、上位バイトは障害物挟込み0x04、停電復帰0x05、タイムアウト0x06、電池残量低下0x07、ユーザ定義0x45〜0xFF。
+        role: status
+      - &cover_timer
+        epc: 0x90
+        enum_values:
+          - {edt: 0x41, key: "true", name_en: "On", name_ja: 入}
+          - {edt: 0x42, key: "false", name_en: "Off", name_ja: 切}
+        get: optional
+        set: optional
+        name_en: Timer operation setting
+        name_ja: タイマ動作設定
+        role: setting
+      - &cover_opening_speed
+        epc: 0xD0
+        enum_values: &cover_speeds
+          - {edt: 0x41, key: low, name_en: Low, name_ja: 低}
+          - {edt: 0x42, key: medium, name_en: Medium, name_ja: 中}
+          - {edt: 0x43, key: high, name_en: High, name_ja: 高}
+        get: optional
+        set: optional
+        name_en: Opening speed setting
+        name_ja: 開速度設定
+      - &cover_closing_speed
+        epc: 0xD1
+        enum_values: *cover_speeds
+        get: optional
+        set: optional
+        name_en: Closing speed setting
+        name_ja: 閉速度設定
+      - &cover_operation_time
+        epc: 0xD2
+        format: uint8
+        minimum: 0
+        maximum: 253
+        unit: second
+        get: optional
+        set: optional
+        name_en: Operation time
+        name_ja: 動作時間設定値
+      - &cover_operation
+        epc: 0xE0
+        enum_values:
+          - {edt: 0x41, key: open, name_en: Open, name_ja: 開}
+          - {edt: 0x42, key: close, name_en: Close, name_ja: 閉}
+          - {edt: 0x43, key: stop, name_en: Stop, name_ja: 停止}
+        get: required
+        set: required
+        name_en: Open/close operation setting
+        name_ja: 開閉動作設定
+      - &cover_opening
+        epc: 0xE1
+        format: uint8
+        minimum: 0
+        maximum: 100
+        unit: "%"
+        get: optional
+        set: optional
+        name_en: Degree-of-opening setting
+        name_ja: 開度レベル設定
+        description_en: Zero is the position nearest fully closed, not fully closed. During movement the value is the target.
+        description_ja: 0は全閉に最も近い位置であり全閉ではない。動作中は目標値を示す。
+      - epc: 0xE2
+        format: uint8
+        minimum: 0
+        maximum: 180
+        unit: degree
+        get: optional
+        set: optional
+        name_en: Blind angle setting
+        name_ja: ブラインド角度設定値
+      - &cover_speed
+        epc: 0xE3
+        enum_values: *cover_speeds
+        get: optional
+        set: optional
+        name_en: Opening/closing speed setting
+        name_ja: 開閉速度設定
+      - &cover_lock
+        epc: 0xE5
+        enum_values:
+          - {edt: 0x41, key: "true", name_en: Locked, name_ja: 施錠}
+          - {edt: 0x42, key: "false", name_en: Unlocked, name_ja: 開錠}
+        get: optional
+        set: optional
+        name_en: Electric lock setting
+        name_ja: 電気錠設定
+      - &cover_remote
+        epc: 0xE8
+        enum_values:
+          - {edt: 0x41, key: "true", name_en: Permitted, name_ja: 許可}
+          - {edt: 0x42, key: "false", name_en: Prohibited, name_ja: 禁止}
+        get: optional
+        name_en: Remote operation setting status
+        name_ja: 遠隔操作設定状態
+        role: status
+      - epc: 0xE9
+        enum_values:
+          - {edt: 0x41, key: degree_of_opening, name_en: Degree-of-opening setting position, name_ja: 開度レベル設定位置開}
+          - {edt: 0x42, key: opening_time, name_en: Opening operation time, name_ja: 動作時間設定値開}
+          - {edt: 0x43, key: closing_time, name_en: Closing operation time, name_ja: 動作時間設定値閉}
+          - {edt: 0x44, key: local_setting, name_en: Local setting position, name_ja: ローカル設定位置}
+          - {edt: 0x45, key: slit_opening, name_en: Slit degree-of-opening setting, name_ja: スリット開度設定}
+        get: optional
+        set: optional
+        name_en: Selective degree-of-opening setting
+        name_ja: 選択開度動作設定
+      - &cover_status
+        epc: 0xEA
+        enum_values:
+          - {edt: 0x41, key: fully_open, name_en: Fully open, name_ja: 全開}
+          - {edt: 0x42, key: fully_closed, name_en: Fully closed, name_ja: 全閉}
+          - {edt: 0x43, key: opening, name_en: Opening, name_ja: 開動作中}
+          - {edt: 0x44, key: closing, name_en: Closing, name_ja: 閉動作中}
+          - {edt: 0x45, key: intermediate_stop, name_en: Stopped halfway, name_ja: 途中停止}
+        get: optional
+        name_en: Open/closed status
+        name_ja: 開閉状態
+      - epc: 0xED
+        enum_values:
+          - {edt: 0x31, key: level_1, name_en: Level 1, name_ja: レベル1}
+          - {edt: 0x32, key: level_2, name_en: Level 2, name_ja: レベル2}
+          - {edt: 0x33, key: level_3, name_en: Level 3, name_ja: レベル3}
+          - {edt: 0x34, key: level_4, name_en: Level 4, name_ja: レベル4}
+          - {edt: 0x35, key: level_5, name_en: Level 5, name_ja: レベル5}
+          - {edt: 0x36, key: level_6, name_en: Level 6, name_ja: レベル6}
+          - {edt: 0x37, key: level_7, name_en: Level 7, name_ja: レベル7}
+          - {edt: 0x38, key: level_8, name_en: Level 8, name_ja: レベル8}
+        get: optional
+        set: optional
+        name_en: Slit degree-of-opening
+        name_ja: スリット開度設定
+        description_en: Level 1 is the most open; level 8 is closest to fully closed but is not fully closed.
+        description_ja: レベル1が最も開き、レベル8は全閉に最も近いが全閉ではない。
+      - &cover_one_time_opening_speed
+        epc: 0xEE
+        enum_values: &cover_one_time_speeds
+          - {edt: 0x41, key: low, name_en: Low, name_ja: 低}
+          - {edt: 0x42, key: medium, name_en: Medium, name_ja: 中}
+          - {edt: 0x43, key: high, name_en: High, name_ja: 高}
+          - {edt: 0x44, key: none, name_en: None, name_ja: 無し}
+        get: optional
+        set: optional
+        name_en: One-time opening speed setting
+        name_ja: ワンタイム開速度設定
+      - &cover_one_time_closing_speed
+        epc: 0xEF
+        enum_values: *cover_one_time_speeds
+        get: optional
+        set: optional
+        name_en: One-time closing speed setting
+        name_ja: ワンタイム閉速度設定
+
+  0x0264:
+    short_name: electricGate
+    name_en: Electric gate
+    name_ja: 電動ゲート
+    properties:
+      - *cover_fault
+      - *cover_opening_speed
+      - *cover_closing_speed
+      - *cover_operation_time
+      - *cover_operation
+      - *cover_opening
+      - *cover_speed
+      - *cover_lock
+      - *cover_remote
+      - &cover_selective_opening
+        epc: 0xE9
+        enum_values:
+          - {edt: 0x41, key: degree_of_opening, name_en: Degree-of-opening setting position, name_ja: 開度レベル設定位置開}
+          - {edt: 0x42, key: opening_time, name_en: Opening operation time, name_ja: 動作時間設定値開}
+          - {edt: 0x43, key: closing_time, name_en: Closing operation time, name_ja: 動作時間設定値閉}
+          - {edt: 0x44, key: local_setting, name_en: Local setting position, name_ja: ローカル設定位置}
+        get: optional
+        set: optional
+        name_en: Selective degree-of-opening setting
+        name_ja: 選択開度動作設定
+      - *cover_status
+      - *cover_one_time_opening_speed
+      - *cover_one_time_closing_speed
+
+  0x0265:
+    short_name: electricWindow
+    name_en: Electric window
+    name_ja: 電動窓
+    properties:
+      - *cover_fault
+      - *cover_timer
+      - epc: 0xC0
+        enum_values:
+          - {edt: 0x41, key: "true", name_en: Detected, name_ja: 検知有}
+          - {edt: 0x42, key: "false", name_en: Not detected, name_ja: 検知無}
+        get: optional
+        name_en: Registered temperature detection status
+        name_ja: 登録温度検知状態
+        role: status
+      - epc: 0xC1
+        enum_values:
+          - {edt: 0x41, key: "true", name_en: Detected, name_ja: 検知有}
+          - {edt: 0x42, key: "false", name_en: Not detected, name_ja: 検知無}
+        get: optional
+        name_en: Rain detection status
+        name_ja: 雨検知状態
+        role: status
+      - *cover_opening_speed
+      - *cover_closing_speed
+      - *cover_operation_time
+      - epc: 0xD4
+        enum_values:
+          - {edt: 0x41, key: "true", name_en: "On", name_ja: 入}
+          - {edt: 0x42, key: "false", name_en: "Off", name_ja: 切}
+        get: optional
+        set: optional
+        name_en: Automatic operation setting
+        name_ja: 自動動作設定
+        role: setting
+      - *cover_operation
+      - *cover_opening
+      - *cover_speed
+      - *cover_lock
+      - *cover_remote
+      - *cover_selective_opening
+      - *cover_status
+      - *cover_one_time_opening_speed
+      - *cover_one_time_closing_speed
+
+  0x0266:
+    short_name: electricEntranceDoor
+    name_en: Electric entrance door and sliding door
+    name_ja: 電動玄関ドア・引戸
+    properties:
+      - *cover_fault
+      - *cover_opening_speed
+      - *cover_closing_speed
+      - *cover_operation_time
+      # 0xD5 (opening duration) uses MM:SS or 0xFFFF and cannot be represented
+      # by the current custom definitions and temporal codec.
+      - *cover_operation
+      - *cover_opening
+      - *cover_speed
+      - *cover_remote
+      - *cover_selective_opening
+      - *cover_status
+      - *cover_one_time_opening_speed
+      - *cover_one_time_closing_speed
+
   # Housing solar power generation (住宅用太陽光発電)
   0x0279:
     properties:
