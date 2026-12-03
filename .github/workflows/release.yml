@@ -170,7 +170,9 @@ jobs:
 
       - name: Build package
         if: steps.artifacts.outputs.build == 'true'
-        run: uv build
+        run: |
+          uv build
+          rm -f dist/.gitignore
 
       - name: Check distributions
         run: uv run --locked --extra dev twine check dist/*
