@@ -164,6 +164,12 @@ for entity in ac_entities[:3]:
 `DeviceClass` is an `IntEnum` generated from the MRA `shortName` values. Custom
 device classes defined in `scripts/custom_definitions.yaml` are included too.
 
+For custom electric shutter, gate, window and entrance door classes, fault
+description EPC `0x89` is exposed as the complete two-byte numeric fault code.
+The electric entrance door's opening duration EPC `0xD5` is not yet defined:
+its MM:SS value and `0xFFFF` open state cannot be represented by the current
+temporal definitions.
+
 Each `EntityDefinition` exposes `readable`/`writable` flags, enum keys (MRA
 identifiers keep their MRA spelling, such as `allStop`; keys defined by pyhems,
 such as `true`/`false`, are snake_case; see `docs/adr/0012-keep-mra-identifiers.md`),

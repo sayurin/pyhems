@@ -170,6 +170,92 @@ def _entity(class_code: int, epc: int) -> EntityDefinition:
     return next(e for e in REGISTRY.entities[class_code] if e.epc == epc)
 
 
+@pytest.mark.parametrize(
+    ("class_code", "class_epcs"),
+    [
+        (
+            0x0261,
+            {
+                0x90,
+                0xD0,
+                0xD1,
+                0xD2,
+                0xE0,
+                0xE1,
+                0xE2,
+                0xE3,
+                0xE5,
+                0xE8,
+                0xE9,
+                0xEA,
+                0xED,
+                0xEE,
+                0xEF,
+            },
+        ),
+        (
+            0x0264,
+            {0xD0, 0xD1, 0xD2, 0xE0, 0xE1, 0xE3, 0xE5, 0xE8, 0xE9, 0xEA, 0xEE, 0xEF},
+        ),
+        (
+            0x0265,
+            {
+                0x90,
+                0xC0,
+                0xC1,
+                0xD0,
+                0xD1,
+                0xD2,
+                0xD4,
+                0xE0,
+                0xE1,
+                0xE3,
+                0xE5,
+                0xE8,
+                0xE9,
+                0xEA,
+                0xEE,
+                0xEF,
+            },
+        ),
+        (0x0266, {0xD0, 0xD1, 0xD2, 0xE0, 0xE1, 0xE3, 0xE8, 0xE9, 0xEA, 0xEE, 0xEF}),
+    ],
+)
+def test_custom_cover_class_properties(class_code: int, class_epcs: set[int]) -> None:
+    """Each class has its own specified properties alongside the superclass."""
+    common_epcs = {entity.epc for entity in REGISTRY.entities[0x0602]}
+    entities = {entity.epc: entity for entity in REGISTRY.entities[class_code]}
+    assert set(entities) - common_epcs == class_epcs
+    assert entities[0x80].readable
+    assert entities[0x89].format == "uint16"
+    assert get_codec(entities[0x89]).decode(b"\x04\x02") == 0x0402
+    assert get_codec(entities[0x89]).decode(b"\x45\x02") == 0x4502
+    assert entities[0xE0].readable
+    assert entities[0xE0].writable
+    assert entities[0xE1].minimum == 0
+    assert entities[0xE1].maximum == 100
+    assert entities[0xE8].readable
+    assert not entities[0xE8].writable
+    assert entities[0xEA].readable
+    assert not entities[0xEA].writable
+    assert get_codec(entities[0xEA]).decode(b"\x45") == "intermediate_stop"
+    assert get_codec(entities[0xD2]).encode(253) == b"\xfd"
+    with pytest.raises(ValueError, match="out of range"):
+        get_codec(entities[0xD2]).encode(254)
+
+
+def test_custom_cover_class_specific_properties() -> None:
+    """Shutter, window and door-only values must not leak to other classes."""
+    shutter = REGISTRY.entities[0x0261]
+    assert get_codec(_entity(0x0261, 0xE9)).decode(b"\x45") == "slit_opening"
+    assert get_codec(_entity(0x0264, 0xE9)).decode(b"\x45") is None
+    assert get_codec(_entity(0x0261, 0xED)).decode(b"\x31") == "level_1"
+    assert get_codec(_entity(0x0265, 0xC1)).decode(b"\x41") is True
+    assert get_codec(_entity(0x0265, 0xC1)).decode(b"\x42") is False
+    assert any(entity.epc == 0xE2 for entity in shutter)
+    assert all(entity.epc != 0xD5 for entity in REGISTRY.entities[0x0266])
+
+
 def test_role_defaults_to_primary() -> None:
     """A property absent from property_roles.xlsx defaults to PRIMARY."""
     assert _entity(0x0130, 0xBB).role is PropertyRole.PRIMARY  # room temperature
