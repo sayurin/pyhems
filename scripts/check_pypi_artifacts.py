@@ -16,7 +16,11 @@ def local_digests(directory: Path) -> dict[str, str]:
     """Return SHA-256 digests for every distribution in a build directory."""
     files = sorted(path for path in directory.iterdir() if path.is_file())
     suffix = ".publish.attestation"
-    artifacts = [path for path in files if not path.name.endswith(suffix)]
+    artifacts = [
+        path
+        for path in files
+        if path.name != ".gitignore" and not path.name.endswith(suffix)
+    ]
     if not artifacts:
         raise ValueError(f"No distribution files found in {directory}")
     names = {path.name for path in artifacts}

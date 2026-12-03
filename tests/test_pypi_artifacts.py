@@ -129,6 +129,15 @@ def test_complete_publication_ignores_attestation_sidecars(
     check_pypi_artifacts.verify_artifacts("v1.2.3", distributions, complete=True)
 
 
+def test_complete_publication_ignores_uv_gitignore(
+    distributions: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    response = response_for(distributions)
+    (distributions / ".gitignore").write_text("*")
+    monkeypatch.setattr(check_pypi_artifacts, "urlopen", mocked_response(response))
+    check_pypi_artifacts.verify_artifacts("v1.2.3", distributions, complete=True)
+
+
 def test_orphan_attestation_is_rejected(distributions: Path) -> None:
     (distributions / "missing.whl.publish.attestation").write_bytes(b"attestation")
     with pytest.raises(ValueError, match="Attestation"):
@@ -148,8 +157,13 @@ def test_attestations_do_not_hide_mismatched_distributions(
         check_pypi_artifacts.verify_artifacts("v1.2.3", distributions, complete=True)
 
 
-def test_attestations_without_distributions_are_rejected(tmp_path: Path) -> None:
-    (tmp_path / "pyhems-1.2.3.tar.gz.publish.attestation").write_bytes(b"attestation")
+@pytest.mark.parametrize(
+    "filename", [".gitignore", "pyhems-1.2.3.tar.gz.publish.attestation"]
+)
+def test_non_distributions_without_distributions_are_rejected(
+    tmp_path: Path, filename: str
+) -> None:
+    (tmp_path / filename).write_bytes(b"metadata")
     with pytest.raises(ValueError, match="distribution"):
         check_pypi_artifacts.local_digests(tmp_path)
 
@@ -324,6 +338,42 @@ def test_release_distribution_selection(
             assert (
                 tmp_path / "dist/pyhems-1.2.3-py3-none-any.whl"
             ).read_bytes() == b"wheel"
+
+
+def test_built_distributions_can_be_attached_with_uv_gitignore(
+    tmp_path: Path, release_assets: Path
+) -> None:
+    bin_dir = tmp_path / "bin"
+    uv = bin_dir / "uv"
+    uv.write_text(
+        """#!/bin/bash
+set -euo pipefail
+mkdir -p dist
+touch dist/.gitignore dist/pyhems-1.2.3.tar.gz dist/pyhems-1.2.3-py3-none-any.whl
+"""
+    )
+    uv.chmod(0o755)
+    gh = bin_dir / "gh"
+    gh.write_text(
+        """#!/bin/bash
+set -euo pipefail
+[[ "$*" == "release upload v1.2.3 dist/pyhems-1.2.3-py3-none-any.whl dist/pyhems-1.2.3.tar.gz" ]]
+touch "$MOCK_ASSETS/uploaded"
+"""
+    )
+    gh.chmod(0o755)
+    steps = WORKFLOW["jobs"]["prepare-release"]["steps"]
+    for name in ("Build package", "Attach new distributions"):
+        step = next(step for step in steps if step.get("name") == name)
+        result = subprocess.run(
+            ["bash", "-e", "-o", "pipefail", "-c", step["run"]],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert result.returncode == 0, result.stderr
+    assert (release_assets / "uploaded").exists()
 
 
 @pytest.mark.parametrize("changed", [False, True])
