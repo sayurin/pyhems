@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.1](https://github.com/sayurin/pyhems/compare/v0.10.0...v0.10.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **runtime:** retry partially rejected SetC properties ([#129](https://github.com/sayurin/pyhems/issues/129)) ([e3b6494](https://github.com/sayurin/pyhems/commit/e3b64946930fa78a2cb0300d81e7576be95f149c))
+
 ## [0.10.0](https://github.com/sayurin/pyhems/compare/v0.9.2...v0.10.0) (2026-12-03)
 
 
