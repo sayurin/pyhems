@@ -6,7 +6,7 @@ import heapq
 import itertools
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from enum import IntEnum
 
@@ -66,6 +66,14 @@ class ClientStoppedError(Exception):
     """Raised when a pending request is interrupted by :meth:`HemsClient.stop`."""
 
 
+class _SetOperationCancelled(asyncio.CancelledError):
+    """Cancellation carrying the EPCs accepted before the interruption."""
+
+    def __init__(self, accepted_epcs: frozenset[int]) -> None:
+        super().__init__()
+        self.accepted_epcs = accepted_epcs
+
+
 @dataclass(slots=True)
 class RuntimeEvent:
     """Base class for runtime events."""
@@ -123,13 +131,19 @@ class InfRequestResult:
 
 @dataclass(frozen=True, slots=True)
 class SetRequestResult:
-    """Result of an acknowledged ESV.SETC request."""
+    """SetC outcome; response_esv is the initial response.
+
+    When retries are attempted, attempts contains the initial result followed
+    by each individual retry result, while the EPC sets describe the outcome
+    of the complete operation.
+    """
 
     sent: bool
     response_esv: ESV | None
     accepted_epcs: frozenset[int]
     rejected_epcs: frozenset[int]
     unanswered_epcs: frozenset[int]
+    attempts: tuple[SetRequestResult, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -1056,26 +1070,86 @@ class HemsClient:
                 unanswered_epcs=requested_epcs,
             )
 
-        no_response = SetRequestResult(
-            sent=True,
-            response_esv=None,
-            accepted_epcs=frozenset(),
-            rejected_epcs=frozenset(),
-            unanswered_epcs=requested_epcs,
-        )
         try:
-            sent, response_frame, _latency = await self._send_request(
-                address,
-                deoj=deoj,
-                seoj=seoj,
-                esv=ESV.SETC,
-                properties=properties,
-                response_esvs=_SET_RESPONSE_ESVS,
-                request_timeout=request_timeout,
-                priority=priority,
-            )
+            async with self._node_request_slot(address, priority):
+                initial = await self._set_properties_in_slot(
+                    address, deoj, seoj, properties, request_timeout
+                )
+                if (
+                    initial.response_esv != ESV.SETC_SNA
+                    or len(requested_epcs) != len(properties)
+                    or not initial.accepted_epcs
+                    or not initial.rejected_epcs
+                    or initial.unanswered_epcs
+                ):
+                    return initial
+
+                accepted = set(initial.accepted_epcs)
+                rejected = set(initial.rejected_epcs)
+                unanswered: set[int] = set()
+                attempts = [initial]
+                for prop in properties:
+                    if prop.epc not in rejected:
+                        continue
+                    try:
+                        retry = await self._set_properties_in_slot(
+                            address, deoj, seoj, [prop], request_timeout
+                        )
+                    except asyncio.CancelledError as err:
+                        raise _SetOperationCancelled(frozenset(accepted)) from err
+                    except ClientStoppedError:
+                        retry = SetRequestResult(
+                            sent=True,
+                            response_esv=None,
+                            accepted_epcs=frozenset(),
+                            rejected_epcs=frozenset(),
+                            unanswered_epcs=frozenset({prop.epc}),
+                        )
+                    attempts.append(retry)
+                    if prop.epc in retry.accepted_epcs:
+                        accepted.add(prop.epc)
+                        rejected.remove(prop.epc)
+                    elif retry.sent and prop.epc in retry.unanswered_epcs:
+                        rejected.remove(prop.epc)
+                        unanswered.add(prop.epc)
+                    if prop.epc not in retry.accepted_epcs:
+                        break
+                return SetRequestResult(
+                    sent=True,
+                    response_esv=initial.response_esv,
+                    accepted_epcs=frozenset(accepted),
+                    rejected_epcs=frozenset(rejected),
+                    unanswered_epcs=frozenset(unanswered),
+                    attempts=tuple(attempts),
+                )
         except ClientStoppedError:
-            return no_response
+            return SetRequestResult(
+                sent=True,
+                response_esv=None,
+                accepted_epcs=frozenset(),
+                rejected_epcs=frozenset(),
+                unanswered_epcs=requested_epcs,
+            )
+
+    async def _set_properties_in_slot(
+        self,
+        address: str,
+        deoj: EOJ,
+        seoj: EOJ,
+        properties: list[Property],
+        request_timeout: float,
+    ) -> SetRequestResult:
+        """Send one SetC while the node's request slot is held."""
+        requested_epcs = frozenset(prop.epc for prop in properties)
+        sent, response_frame, _latency = await self._send_request_in_slot(
+            address,
+            deoj=deoj,
+            seoj=seoj,
+            esv=ESV.SETC,
+            properties=properties,
+            response_esvs=_SET_RESPONSE_ESVS,
+            request_timeout=request_timeout,
+        )
         if not sent:
             return SetRequestResult(
                 sent=False,
@@ -1085,7 +1159,13 @@ class HemsClient:
                 unanswered_epcs=requested_epcs,
             )
         if response_frame is None:
-            return no_response
+            return SetRequestResult(
+                sent=True,
+                response_esv=None,
+                accepted_epcs=frozenset(),
+                rejected_epcs=frozenset(),
+                unanswered_epcs=requested_epcs,
+            )
 
         if response_frame.esv == ESV.SET_RES:
             return SetRequestResult(
@@ -1094,6 +1174,26 @@ class HemsClient:
                 accepted_epcs=requested_epcs,
                 rejected_epcs=frozenset(),
                 unanswered_epcs=frozenset(),
+            )
+
+        if len(response_frame.properties) >= len(properties) and (
+            len(requested_epcs) != len(properties)
+            or len(response_frame.properties) != len(properties)
+            or any(
+                response.epc != request.epc
+                or (response.edt and response.edt != request.edt)
+                for request, response in zip(
+                    properties, response_frame.properties, strict=False
+                )
+            )
+        ):
+            _LOGGER.warning("Invalid SetC_SNA response from %s", address)
+            return SetRequestResult(
+                sent=True,
+                response_esv=response_frame.esv,
+                accepted_epcs=frozenset(),
+                rejected_epcs=frozenset(),
+                unanswered_epcs=requested_epcs,
             )
 
         accepted_epcs: set[int] = set()
@@ -1388,10 +1488,45 @@ class HemsClient:
         Raises:
             ClientStoppedError: The client was stopped.
         """
+        async with self._node_request_slot(address, priority):
+            return await self._send_request_in_slot(
+                address,
+                deoj=deoj,
+                seoj=seoj,
+                esv=esv,
+                properties=properties,
+                response_esvs=response_esvs,
+                request_timeout=request_timeout,
+            )
+
+    @contextlib.asynccontextmanager
+    async def _node_request_slot(
+        self, address: str, priority: RequestPriority
+    ) -> AsyncIterator[None]:
+        """Hold a node's request slot across one or more requests."""
         queue = self._node_queues.get(address)
         if queue is None:
             queue = self._node_queues[address] = _NodeRequestQueue()
         await queue.acquire(priority)
+        try:
+            yield
+        finally:
+            queue.release()
+            if queue.idle and self._node_queues.get(address) is queue:
+                del self._node_queues[address]
+
+    async def _send_request_in_slot(
+        self,
+        address: str,
+        *,
+        deoj: EOJ,
+        seoj: EOJ,
+        esv: ESV,
+        properties: list[Property],
+        response_esvs: frozenset[ESV],
+        request_timeout: float,
+    ) -> tuple[bool, Frame | None, float]:
+        """Send one request while the node's request slot is held."""
         tid: int | None = None
         try:
             tid = self._next_transaction_id()
@@ -1422,9 +1557,6 @@ class HemsClient:
         finally:
             if tid is not None:
                 self._pending.pop(tid, None)
-            queue.release()
-            if queue.idle and self._node_queues.get(address) is queue:
-                del self._node_queues[address]
 
     def _send_to_address(self, frame: Frame, address: str) -> bool:
         """Send a frame to a specific address.

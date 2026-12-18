@@ -137,6 +137,10 @@ async def write_properties(node_id: str):
 
 `set_property()` と `set_properties()` は `Set_Res` または `SetC_SNA` の応答を
 待機し、受理・拒否・未応答のEPCを `SetRequestResult` で返します。
+複数 EPC の完全な部分拒否では、拒否された EPC を要求順に単独で最大1回ずつ
+再送し、失敗した時点で停止します。応答が一部欠ける場合や全件拒否の場合は
+再送しません。再送があった場合、`attempts` は初回と再送の結果を順に保持し、
+`response_esv` は初回応答を示します。
 
 ### フレームの直接操作
 

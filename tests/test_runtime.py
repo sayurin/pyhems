@@ -236,6 +236,258 @@ class TestHemsClient:
         assert result.unanswered_epcs == frozenset({0xB1})
 
     @pytest.mark.asyncio
+    async def test_set_properties_retries_only_rejected_epcs_in_order(self) -> None:
+        """A complete partial rejection retries only rejected properties."""
+        client = HemsClient()
+        client._protocol = MagicMock()
+        node_id = "fe00000000000000000000000000000001"
+        address = "192.168.1.100"
+        client._device_addresses.forceput(address, node_id)
+        properties = [
+            Property(epc=0x80, edt=b"\x30"),
+            Property(epc=0xB0, edt=b"\x32"),
+            Property(epc=0xB1, edt=b"\x41"),
+        ]
+        sent: list[Frame] = []
+
+        def send(payload: bytes, destination: str) -> bool:
+            frame = Frame.decode(payload)
+            sent.append(frame)
+            response = Frame(
+                tid=frame.tid,
+                seoj=frame.deoj,
+                deoj=frame.seoj,
+                esv=ESV.SETC_SNA if len(sent) == 1 else ESV.SET_RES,
+                properties=(
+                    [Property(epc=0x80), *properties[1:]] if len(sent) == 1 else []
+                ),
+            )
+            asyncio.get_running_loop().call_soon(
+                client._on_receive, response.encode(), (destination, 3610)
+            )
+            return True
+
+        client._protocol.send.side_effect = send
+        result = await client.set_properties(node_id, EOJ(0x029101), properties)
+
+        assert [frame.properties for frame in sent] == [
+            properties,
+            [properties[1]],
+            [properties[2]],
+        ]
+        assert len({frame.tid for frame in sent}) == 3
+        assert result.accepted_epcs == frozenset({0x80, 0xB0, 0xB1})
+        assert result.rejected_epcs == frozenset()
+        assert result.unanswered_epcs == frozenset()
+        assert result.response_esv == ESV.SETC_SNA
+        assert [attempt.response_esv for attempt in result.attempts] == [
+            ESV.SETC_SNA,
+            ESV.SET_RES,
+            ESV.SET_RES,
+        ]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        (
+            "initial_properties",
+            "retry_esv",
+            "retry_sent",
+            "expected_calls",
+            "accepted",
+            "rejected",
+            "unanswered",
+        ),
+        [
+            pytest.param(
+                [Property(0x80), Property(0xB0, b"\x32")],
+                ESV.SETC_SNA,
+                True,
+                2,
+                {0x80},
+                {0xB0, 0xB1},
+                set(),
+                id="retry-rejected-stops",
+            ),
+            pytest.param(
+                [Property(0x80), Property(0xB0, b"\x32")],
+                None,
+                True,
+                2,
+                {0x80},
+                {0xB1},
+                {0xB0},
+                id="retry-timeout-stops",
+            ),
+            pytest.param(
+                [Property(0x80), Property(0xB0, b"\x32")],
+                None,
+                False,
+                2,
+                {0x80},
+                {0xB0, 0xB1},
+                set(),
+                id="retry-unsent-stops",
+            ),
+            pytest.param(
+                [Property(0x80), Property(0xB0, b"\x32")],
+                ESV.SET_RES,
+                True,
+                1,
+                {0x80},
+                {0xB0},
+                {0xB1},
+                id="short-opc-does-not-retry",
+            ),
+            pytest.param(
+                [
+                    Property(0x80, b"\x30"),
+                    Property(0xB0, b"\x32"),
+                    Property(0xB1, b"\x41"),
+                ],
+                ESV.SET_RES,
+                True,
+                1,
+                set(),
+                {0x80, 0xB0, 0xB1},
+                set(),
+                id="all-rejected-does-not-retry",
+            ),
+            pytest.param(
+                [Property(0xB0, b"\x32"), Property(0x80), Property(0xB1)],
+                ESV.SET_RES,
+                True,
+                1,
+                set(),
+                set(),
+                {0x80, 0xB0, 0xB1},
+                id="wrong-order-does-not-retry",
+            ),
+            pytest.param(
+                [Property(0x80), Property(0xB0, b"\x33"), Property(0xB1)],
+                ESV.SET_RES,
+                True,
+                1,
+                set(),
+                set(),
+                {0x80, 0xB0, 0xB1},
+                id="wrong-rejected-value-does-not-retry",
+            ),
+        ],
+    )
+    async def test_set_properties_retry_failure_and_guards(
+        self,
+        initial_properties: list[Property],
+        retry_esv: ESV | None,
+        retry_sent: bool,
+        expected_calls: int,
+        accepted: set[int],
+        rejected: set[int],
+        unanswered: set[int],
+    ) -> None:
+        """Only complete and valid partial rejections are retried."""
+        client = HemsClient()
+        client._protocol = MagicMock()
+        node_id = "fe00000000000000000000000000000001"
+        address = "192.168.1.100"
+        client._device_addresses.forceput(address, node_id)
+        properties = [
+            Property(0x80, b"\x30"),
+            Property(0xB0, b"\x32"),
+            Property(0xB1, b"\x41"),
+        ]
+        if expected_calls == 2:
+            initial_properties = [*initial_properties, properties[2]]
+        sent: list[Frame] = []
+
+        def send(payload: bytes, destination: str) -> bool:
+            frame = Frame.decode(payload)
+            sent.append(frame)
+            if len(sent) > 1 and not retry_sent:
+                raise OSError("send failed")
+            esv = ESV.SETC_SNA if len(sent) == 1 else retry_esv
+            if esv is not None:
+                response = Frame(
+                    tid=frame.tid,
+                    seoj=frame.deoj,
+                    deoj=frame.seoj,
+                    esv=esv,
+                    properties=(
+                        initial_properties if len(sent) == 1 else frame.properties
+                    ),
+                )
+                asyncio.get_running_loop().call_soon(
+                    client._on_receive, response.encode(), (destination, 3610)
+                )
+            return True
+
+        client._protocol.send.side_effect = send
+        result = await client.set_properties(
+            node_id, EOJ(0x029101), properties, request_timeout=0.01
+        )
+
+        assert len(sent) == expected_calls
+        assert result.accepted_epcs == accepted
+        assert result.rejected_epcs == rejected
+        assert result.unanswered_epcs == unanswered
+        if expected_calls == 2:
+            assert sent[1].properties == [properties[1]]
+
+    @pytest.mark.asyncio
+    async def test_set_retry_keeps_node_slot_until_complete(self) -> None:
+        """A competing write cannot overtake the retry."""
+        client = HemsClient()
+        client._protocol = MagicMock()
+        node_id = "fe00000000000000000000000000000001"
+        address = "192.168.1.100"
+        client._device_addresses.forceput(address, node_id)
+        frames: list[Frame] = []
+        frame_sent = [asyncio.Event() for _ in range(3)]
+
+        def send(payload: bytes, _destination: str) -> bool:
+            frames.append(Frame.decode(payload))
+            frame_sent[len(frames) - 1].set()
+            return True
+
+        def respond(frame: Frame, esv: ESV, properties: list[Property]) -> None:
+            client._on_receive(
+                Frame(
+                    tid=frame.tid,
+                    seoj=frame.deoj,
+                    deoj=frame.seoj,
+                    esv=esv,
+                    properties=properties,
+                ).encode(),
+                (address, 3610),
+            )
+
+        client._protocol.send.side_effect = send
+        first = asyncio.create_task(
+            client.set_properties(
+                node_id,
+                EOJ(0x029101),
+                [Property(0x80, b"\x30"), Property(0xB0, b"\x32")],
+            )
+        )
+        await frame_sent[0].wait()
+        second = asyncio.create_task(
+            client.set_property(node_id, EOJ(0x029101), 0x80, b"\x31")
+        )
+        await asyncio.sleep(0)
+        respond(
+            frames[0],
+            ESV.SETC_SNA,
+            [Property(0x80), Property(0xB0, b"\x32")],
+        )
+        await frame_sent[1].wait()
+        assert frames[1].properties == [Property(0xB0, b"\x32")]
+        respond(frames[1], ESV.SET_RES, [])
+        await first
+        await frame_sent[2].wait()
+        assert frames[2].properties == [Property(0x80, b"\x31")]
+        respond(frames[2], ESV.SET_RES, [])
+        await second
+
+    @pytest.mark.asyncio
     async def test_set_properties_timeout(self) -> None:
         """Test an acknowledged SetC request that receives no response."""
         client = HemsClient()

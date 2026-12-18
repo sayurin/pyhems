@@ -69,6 +69,12 @@ asyncio.run(main())
 
 ## Runtime API Overview
 
+For a complete partial SetC rejection, `set_properties()` retries only the
+rejected EPCs individually, in request order, stopping at the first failure.
+It does not retry incomplete responses or complete rejections. When retries
+occur, `SetRequestResult.attempts` contains the initial and retry outcomes;
+`response_esv` remains the initial response.
+
 - `HemsClient.start()` / `HemsClient.stop()`: Start and stop UDP transport.
   Starting also sends the initial discovery probe and starts recurring discovery
   after 30 seconds.
