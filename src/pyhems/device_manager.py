@@ -34,6 +34,7 @@ from .runtime import (
     RequestPriority,
     RuntimeEvent,
     SetRequestResult,
+    _SetOperationCancelled,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -542,13 +543,23 @@ class DeviceManager:
         Returns:
             The SetC result from the runtime client.
         """
-        result = await self._client.set_properties(
-            node_id=node_id,
-            deoj=deoj,
-            properties=properties,
-            seoj=seoj,
-            request_timeout=request_timeout,
-        )
+        try:
+            result = await self._client.set_properties(
+                node_id=node_id,
+                deoj=deoj,
+                properties=properties,
+                seoj=seoj,
+                request_timeout=request_timeout,
+            )
+        except _SetOperationCancelled as err:
+            if node := self.data.get(_device_key(node_id, deoj)):
+                self._notify_properties_changed(
+                    node.device_key,
+                    self._apply_accepted_properties(
+                        node, properties, err.accepted_epcs
+                    ),
+                )
+            raise
         node = self.data.get(_device_key(node_id, deoj))
         if node is None or not result.sent:
             return result

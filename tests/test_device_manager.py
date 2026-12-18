@@ -552,6 +552,56 @@ class TestProcessFrameEvent:
         assert updated_keys == [node.device_key]
 
     @pytest.mark.asyncio
+    async def test_cancelled_set_retry_caches_confirmed_values(self) -> None:
+        """Cancellation during a retry preserves the earlier accepted write."""
+        client = HemsClient()
+        client._protocol = MagicMock()
+        node = _make_node(properties={0x80: b"\x31", 0xB0: b"\x10"})
+        address = "192.168.1.100"
+        client._device_addresses.forceput(address, node.node_id)
+        dm = DeviceManager(client, {})
+        dm.data[node.device_key] = node
+        retry_sent = asyncio.Event()
+        frames: list[Frame] = []
+        updated_keys: list[str] = []
+        _subscribe_keys(dm, PropertiesChanged, updated_keys)
+
+        def send(payload: bytes, destination: str) -> None:
+            frame = Frame.decode(payload)
+            frames.append(frame)
+            if len(frames) == 1:
+                response = Frame(
+                    tid=frame.tid,
+                    seoj=frame.deoj,
+                    deoj=frame.seoj,
+                    esv=ESV.SETC_SNA,
+                    properties=[Property(0x80), Property(0xB0, b"\x32")],
+                )
+                asyncio.get_running_loop().call_soon(
+                    client._on_receive, response.encode(), (destination, 3610)
+                )
+            else:
+                retry_sent.set()
+
+        client._protocol.send.side_effect = send
+        task = asyncio.create_task(
+            dm.set_properties(
+                node_id=node.node_id,
+                deoj=node.eoj,
+                properties=[Property(0x80, b"\x30"), Property(0xB0, b"\x32")],
+            )
+        )
+        await retry_sent.wait()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+        assert node.properties == {0x80: b"\x30", 0xB0: b"\x10"}
+        assert updated_keys == [node.device_key]
+        assert not client._pending
+        assert not client._node_queues
+
+    @pytest.mark.asyncio
     async def test_set_properties_does_not_notify_when_value_is_unchanged(self) -> None:
         """An accepted SetC value already in cache does not notify listeners."""
         client = _make_client()
