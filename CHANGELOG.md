@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.11.0](https://github.com/sayurin/pyhems/compare/v0.10.0...v0.11.0) (2026-12-19)
+
+
+### Features
+
+* **definitions:** add Nichicon F5 power sensors ([#131](https://github.com/sayurin/pyhems/issues/131)) ([713e05c](https://github.com/sayurin/pyhems/commit/713e05c8dcb674a4042bace907325a0d2ea57c15))
+
+
+### Bug Fixes
+
+* **runtime:** retry partially rejected SetC properties ([#129](https://github.com/sayurin/pyhems/issues/129)) ([e3b6494](https://github.com/sayurin/pyhems/commit/e3b64946930fa78a2cb0300d81e7576be95f149c))
+
 ## [0.10.0](https://github.com/sayurin/pyhems/compare/v0.9.2...v0.10.0) (2026-12-03)
 
 
