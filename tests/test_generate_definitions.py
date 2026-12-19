@@ -301,6 +301,27 @@ def test_custom_define_uses_stable_scope_and_offset_ids() -> None:
     assert all(entity.manufacturer_code == 0x000005 for entity in entities.values())
 
 
+@pytest.mark.parametrize("class_code", [0x0279, 0x027E])
+def test_nichicon_f5_instantaneous_power_definitions(class_code: int) -> None:
+    """Nichicon F5 exposes grid power and house consumption for both device classes."""
+    entities = sorted(
+        (
+            entity
+            for entity in REGISTRY.entities[class_code]
+            if entity.epc == 0xF5 and entity.manufacturer_code == 0x00006C
+        ),
+        key=lambda entity: entity.byte_offset,
+    )
+
+    assert [
+        (entity.byte_offset, entity.format, entity.unit, entity.role)
+        for entity in entities
+    ] == [
+        (0, "int32", "W", PropertyRole.INSTANTANEOUS),
+        (4, "int32", "W", PropertyRole.INSTANTANEOUS),
+    ]
+
+
 def test_entity_groups_merge_with_later_epcs_winning() -> None:
     """Later entity groups replace all earlier entities for matching EPCs."""
     operation_status = _entity(0x0602, 0x80)
