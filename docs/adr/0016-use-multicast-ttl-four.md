@@ -14,6 +14,11 @@ TTL を増やすだけでルーターがマルチキャストを転送するよ�
 転送設定のないネットワークではこれまでどおり同一リンク内でのみ届き、
 TTL 4 は転送を管理するネットワークで探索範囲を広げるための上限となる。
 
+TTL 4 は、UPnP Device Architecture v1.1 が SSDP のマルチキャスト TTL の
+既定値として推奨する値を参考にした
+（[UPnP Device Architecture v1.1](https://upnp.org/specs/arch/UPnP-arch-DeviceArchitecture-v1.1.pdf)）。
+これは ECHONET Lite の規定ではなく、SSDP と同じ通信条件を保証するものでもない。
+
 ## 決定
 
 送信マルチキャストソケットの `IP_MULTICAST_TTL` を 4 に設定する。
