@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.1](https://github.com/sayurin/pyhems/compare/v0.11.0...v0.11.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **transport:** set multicast TTL to 4 ([#132](https://github.com/sayurin/pyhems/issues/132)) ([af27809](https://github.com/sayurin/pyhems/commit/af27809f0e820647ae8ad09b0428ee721e66fb37))
+
 ## [0.11.0](https://github.com/sayurin/pyhems/compare/v0.10.0...v0.11.0) (2026-12-19)
 
 
