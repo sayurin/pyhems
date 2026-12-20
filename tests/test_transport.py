@@ -10,6 +10,23 @@ from pyhems.transport import create_multicast_socket
 
 
 @pytest.mark.asyncio
+async def test_create_multicast_socket_sets_multicast_ttl() -> None:
+    """Outgoing multicast packets use a TTL of 4."""
+    sock = MagicMock(spec=socket.socket)
+    loop = MagicMock()
+    protocol = MagicMock()
+    loop.create_datagram_endpoint = AsyncMock(return_value=(MagicMock(), protocol))
+
+    with (
+        patch("pyhems.transport.socket.socket", return_value=sock),
+        patch("pyhems.transport.asyncio.get_running_loop", return_value=loop),
+    ):
+        await create_multicast_socket("192.0.2.1", MagicMock())
+
+    sock.setsockopt.assert_any_call(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 4)
+
+
+@pytest.mark.asyncio
 async def test_create_multicast_socket_closes_socket_on_failure() -> None:
     """The socket is closed when joining the multicast group fails."""
     sock = MagicMock(spec=socket.socket)

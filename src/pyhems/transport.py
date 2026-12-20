@@ -99,7 +99,7 @@ async def create_multicast_socket(
         )
 
         # Set multicast TTL
-        sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 1)
+        sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 4)
 
         sock.setblocking(False)
 
