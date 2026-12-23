@@ -48,7 +48,7 @@ jobs:
 
       - name: Create or update release pull request
         id: release
-        uses: googleapis/release-please-action@v5.0.1
+        uses: googleapis/release-please-action@v5.0.3
         with:
           token: ${{ steps.app.outputs.token }}
           config-file: release-please-config.json
