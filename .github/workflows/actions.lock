@@ -15,7 +15,7 @@ workflows:
         - 'actions/create-github-app-token@v3.4.0'
         - 'actions/setup-python@v7.1.0'
         - 'astral-sh/setup-uv@v10.4.2'
-        - 'googleapis/release-please-action@v5.0.1'
+        - 'googleapis/release-please-action@v5.0.3'
         - 'pypa/gh-action-pypi-publish@release/v1'
 dependencies:
     'actions/checkout@v7.0.1':
@@ -65,9 +65,9 @@ dependencies:
         repo_id: 200299178
         uses:
             - 'actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd'
-    'googleapis/release-please-action@v5.0.1':
-        ref: 'v5.0.1'
-        commit: 'sha1-21a2b05a5faf3c5fea4996318c611f7d506ce848'
+    'googleapis/release-please-action@v5.0.3':
+        ref: 'v5.0.3'
+        commit: 'sha1-551209b7dd10cb61b2fbcdce28aa097d1e689759'
         owner_id: 16785467
         repo_id: 262236530
     'pypa/gh-action-pypi-publish@release/v1':
