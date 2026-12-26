@@ -290,7 +290,9 @@ def test_writable_instantaneous_named_setting_is_not_instantaneous_role() -> Non
 def test_custom_define_uses_stable_scope_and_offset_ids() -> None:
     """Manufacturer-specific custom definitions include scope and offset in IDs."""
     entities = {
-        entity.id: entity for entity in REGISTRY.entities[0x0135] if entity.epc == 0xF1
+        entity.id: entity
+        for entity in REGISTRY.entities[0x0135]
+        if entity.epc == 0xF1 and entity.manufacturer_code == 0x000005
     }
     assert set(entities) == {
         "class_0135_epc_f1_000005_01",
@@ -299,6 +301,29 @@ def test_custom_define_uses_stable_scope_and_offset_ids() -> None:
         "class_0135_epc_f1_000005_1c",
     }
     assert all(entity.manufacturer_code == 0x000005 for entity in entities.values())
+
+
+def test_panasonic_air_cleaner_vendor_definitions() -> None:
+    """Panasonic 0x0000FE air cleaner vendor EPCs 0xF0-0xF6 are generated."""
+    entities = {
+        entity.epc: entity
+        for entity in REGISTRY.entities[0x0135]
+        if entity.manufacturer_code == 0x0000FE
+    }
+    assert set(entities) == {0xF0, 0xF1, 0xF2, 0xF3, 0xF4, 0xF5, 0xF6}
+
+    assert get_codec(entities[0xF0]).decode(b"\x48") == "rapidHumidification"
+    assert get_codec(entities[0xF1]).decode(b"\x00") == "off"
+    assert get_codec(entities[0xF1]).decode(b"\x32") == "standard"
+    assert isinstance(get_codec(entities[0xF2]), EnumCodec)
+    assert get_codec(entities[0xF2]).decode(b"\x42") == "odor"
+    assert get_codec(entities[0xF2]).decode(b"\x43") == "houseDust"
+    assert isinstance(get_codec(entities[0xF3]), BinaryCodec)
+    assert get_codec(entities[0xF3]).decode(b"\x41") is True
+    assert isinstance(get_codec(entities[0xF4]), BinaryCodec)
+    assert get_codec(entities[0xF4]).decode(b"\x42") is False
+    assert get_codec(entities[0xF5]).decode(b"\x19\x18") == 25
+    assert get_codec(entities[0xF6]).decode(b"\x20\x21") == 32
 
 
 @pytest.mark.parametrize("class_code", [0x0279, 0x027E])

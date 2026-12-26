@@ -91,6 +91,7 @@ _NON_BOOLEAN_TWO_VALUE_ENUM_KEYS = frozenset(
         frozenset({"cooling", "nonCooling"}),
         frozenset({"devicePoint", "powerReceivingPoint"}),
         frozenset({"down", "up"}),
+        frozenset({"houseDust", "odor"}),
         frozenset({"loadFollowing", "maximumRating"}),
         frozenset({"builtIn", "separate"}),
         frozenset({"freezing", "refrigeration"}),
