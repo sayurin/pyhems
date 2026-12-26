@@ -92,6 +92,145 @@ devices:
         get: optional
         name_en: "PM2.5"
         name_ja: "PM2.5"
+      # Panasonic (パナソニック HVAC & CC, 0x0000FE) F-VXV90-W verified properties
+      - epc: 0xF0
+        manufacturer_code: 0x0000FE
+        enum_values:
+          - edt: 0x41
+            key: standard
+            name_en: "Standard"
+            name_ja: "標準"
+          - edt: 0x42
+            key: pollen
+            name_en: "Pollen"
+            name_ja: "花粉"
+          - edt: 0x46
+            key: awayCleaning
+            name_en: "Away cleaning"
+            name_ja: "留守そうじ"
+          - edt: 0x47
+            key: myStyle
+            name_en: "My style"
+            name_ja: "わたし流"
+          - edt: 0x48
+            key: rapidHumidification
+            name_en: "Rapid humidification"
+            name_ja: "お急ぎ加湿"
+        get: optional
+        set: optional
+        name_en: "Operation mode"
+        name_ja: "運転モード"
+        description_en: "Air cleaner operation mode."
+        description_ja: "空気清浄機の運転モード。"
+        role: primary
+      - epc: 0xF1
+        manufacturer_code: 0x0000FE
+        enum_values:
+          - edt: 0x00
+            key: "off"
+            name_en: "Off"
+            name_ja: "切"
+          - edt: 0x28
+            key: low
+            name_en: "Low (40%)"
+            name_ja: "控えめ (40%)"
+          - edt: 0x32
+            key: standard
+            name_en: "Standard (50%)"
+            name_ja: "標準 (50%)"
+          - edt: 0x3C
+            key: high
+            name_en: "High (60%)"
+            name_ja: "高め (60%)"
+        get: optional
+        set: optional
+        name_en: "Humidification setting"
+        name_ja: "加湿設定"
+        description_en: "Humidification on/off and target humidity level."
+        description_ja: "加湿の入／切および目標湿度設定。"
+        role: setting
+      - epc: 0xF2
+        manufacturer_code: 0x0000FE
+        enum_values:
+          - edt: 0x42
+            key: odor
+            name_en: "Odor"
+            name_ja: "におい"
+          - edt: 0x43
+            key: houseDust
+            name_en: "House dust"
+            name_ja: "ハウスダスト"
+        get: optional
+        set: optional
+        name_en: "Air flow direction mode"
+        name_ja: "気流設定"
+        description_en: >-
+          Air flow mode (odor or house dust). Writable while air flow rate is
+          set to a manual speed.
+        description_ja: "気流モード（におい／ハウスダスト）。手動風量時に設定可能。"
+        role: setting
+      - epc: 0xF3
+        manufacturer_code: 0x0000FE
+        enum_values:
+          - edt: 0x41
+            key: "true"
+            name_en: "On"
+            name_ja: "入"
+          - edt: 0x42
+            key: "false"
+            name_en: "Off"
+            name_ja: "切"
+        get: optional
+        set: optional
+        name_en: "nanoe X"
+        name_ja: "ナノイーX"
+        description_en: "nanoe X ionizer setting."
+        description_ja: "ナノイーXの入／切設定。"
+        role: setting
+      - epc: 0xF4
+        manufacturer_code: 0x0000FE
+        enum_values:
+          - edt: 0x41
+            key: "true"
+            name_en: "On"
+            name_ja: "入"
+          - edt: 0x42
+            key: "false"
+            name_en: "Off"
+            name_ja: "切"
+        get: optional
+        set: optional
+        name_en: "Child lock"
+        name_ja: "チャイルドロック"
+        description_en: "Child lock setting."
+        description_ja: "チャイルドロックの入／切設定。"
+        role: setting
+      - epc: 0xF5
+        manufacturer_code: 0x0000FE
+        byte_offset: 0
+        format: int8
+        unit: Celsius
+        minimum: -127
+        maximum: 125
+        get: optional
+        name_en: "Temperature"
+        name_ja: "温度"
+        description_en: "Measured room temperature in Celsius (byte 0 of 2-byte EDT)."
+        description_ja: "計測室温（2バイトEDTの先頭バイト）。"
+        role: status
+      - epc: 0xF6
+        manufacturer_code: 0x0000FE
+        byte_offset: 0
+        format: uint8
+        unit: "%RH"
+        minimum: 0
+        maximum: 100
+        get: optional
+        name_en: "Humidity"
+        name_ja: "湿度"
+        description_en: "Measured relative humidity in %RH (byte 0 of 2-byte EDT)."
+        description_ja: "計測相対湿度（2バイトEDTの先頭バイト）。"
+        role: status
 
   # Ceiling fan (シーリングファン)
   # A unit without a light omits the light EPCs from its property maps.
